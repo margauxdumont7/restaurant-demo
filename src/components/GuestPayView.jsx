@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import CardForm from "./CardForm";
-import { Avatar, ShareItemRow, ShareTotals, StatusPill } from "./SplitUI";
+import { Avatar, ProgressBar, ShareItemRow, ShareTotals, StatusPill } from "./SplitUI";
 import { formatEuro, lineCents } from "../split";
-import { payGuestShare, useStoredOrder } from "../groupOrder";
+import { paidAmount, payGuestShare, pendingAmount, useStoredOrder } from "../groupOrder";
 
 /** Ce que voit un invité qui ouvre son lien `#/pay/<orderNumber>/<guestId>` (US10, CA16-CA17, CA21, E6-E7). */
 export default function GuestPayView({ orderNumber, guestId }) {
@@ -30,6 +30,21 @@ export default function GuestPayView({ orderNumber, guestId }) {
 
   function backToMenu() {
     window.location.hash = "";
+  }
+
+  /**
+   * « ← Retour » : si la page a été ouverte depuis l'écran de suivi de Léa (« Ouvrir ↗ »),
+   * on referme l'onglet pour retrouver celui de Léa, mis à jour en direct.
+   * Sinon (lien collé à la main), on affiche le suivi de la commande dans cet onglet.
+   */
+  function goBack() {
+    if (window.opener && !window.opener.closed) {
+      window.opener.focus();
+      window.close();
+    }
+    setTimeout(() => {
+      if (!window.closed) window.location.hash = "#/groupe";
+    }, 150);
   }
 
   let content;
@@ -113,10 +128,11 @@ export default function GuestPayView({ orderNumber, guestId }) {
             {order.organizerName} vous invite à payer votre part
           </h2>
         </div>
-        <p className="modal-subtitle">
-          Commande {order.orderNumber} chez roofood. Voici ce que vous avez pris :
-        </p>
+        <p className="modal-subtitle">Commande {order.orderNumber} chez roofood</p>
 
+        <BillStatus order={order} />
+
+        <p className="modal-section-title">Votre part</p>
         <ul className="modal-item-list">
           {person.items.map((item) => <ShareItemRow key={item.lineId} item={item} />)}
         </ul>
@@ -153,9 +169,18 @@ export default function GuestPayView({ orderNumber, guestId }) {
     );
   }
 
+  const canGoBack = order && person && step !== "processing" && step !== "card";
+
   return (
     <main className="guest-view">
-      <div className="modal guest-card">{content}</div>
+      <div className="guest-column">
+        {canGoBack && (
+          <button type="button" className="text-btn guest-back" onClick={goBack}>
+            ← Retour
+          </button>
+        )}
+        <div className="modal guest-card">{content}</div>
+      </div>
     </main>
   );
 }
@@ -173,6 +198,23 @@ function GroupStatus({ order, viewerId }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** État de l'addition, façon « reste à payer » (inspiré des apps de paiement à table). */
+function BillStatus({ order }) {
+  return (
+    <div className="bill-status">
+      <div className="bill-status-row">
+        <span>Total de la commande</span>
+        <span>{formatEuro(order.total)}</span>
+      </div>
+      <ProgressBar value={paidAmount(order)} max={order.total} />
+      <div className="bill-status-row bill-status-row--muted">
+        <span>Déjà payé {formatEuro(paidAmount(order))}</span>
+        <span className="bill-status-left">Reste à payer {formatEuro(pendingAmount(order))}</span>
+      </div>
     </div>
   );
 }

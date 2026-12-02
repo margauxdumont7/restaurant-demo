@@ -2,42 +2,61 @@ import { useState } from "react";
 import { Avatar } from "./SplitUI";
 import { MAX_GUESTS, MAX_NAME_LENGTH } from "../split";
 
-/** Puces des invités + ajouter / renommer / retirer (US2, CA2, CA19, R1 à R3). */
-export default function GuestBar({ guests, organizerId, disabled, onAdd, onRename, onRemove }) {
-  const [adding, setAdding] = useState(false);
+/**
+ * Personnes du partage (US2, CA2, CA19, R1 à R3).
+ * Au départ : « Léa (vous) » + la puce « + Ajouter des personnes ».
+ * Un clic ouvre les suggestions (amis récents) et un champ pour taper un autre prénom.
+ * Une personne n'entre dans le partage que si on clique dessus.
+ */
+export default function GuestBar({ guests, suggestions, organizerId, disabled, onAdd, onAddSuggestion, onRename, onRemove }) {
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
 
-  function openAdd() {
+  const canAddMore = guests.length < MAX_GUESTS;
+
+  function openPicker() {
     setEditingId(null);
-    setAdding(true);
+    setPickerOpen(true);
     setDraft("");
     setError("");
   }
 
   function openRename(guest) {
-    setAdding(false);
+    setPickerOpen(false);
     setEditingId(guest.id);
     setDraft(guest.name);
     setError("");
   }
 
-  function close() {
-    setAdding(false);
+  function closeForms() {
+    setPickerOpen(false);
     setEditingId(null);
+    setDraft("");
     setError("");
+  }
+
+  function pickSuggestion(contact) {
+    const err = onAddSuggestion(contact);
+    setError(err ?? "");
   }
 
   function submit(e) {
     e.preventDefault();
-    const err = editingId ? onRename(editingId, draft) : onAdd(draft);
+    if (editingId) {
+      const err = onRename(editingId, draft);
+      if (err) setError(err);
+      else closeForms();
+      return;
+    }
+    const err = onAdd(draft);
     if (err) setError(err);
-    else close();
+    else {
+      setDraft(""); // on reste ouvert pour en ajouter d'autres
+      setError("");
+    }
   }
-
-  const formOpen = adding || editingId;
-  const canAddMore = guests.length < MAX_GUESTS;
 
   return (
     <div className="guest-section">
@@ -61,7 +80,7 @@ export default function GuestBar({ guests, organizerId, disabled, onAdd, onRenam
                 <button
                   type="button"
                   className="remove-btn guest-chip-remove"
-                  aria-label={`Retirer ${g.name} du groupe`}
+                  aria-label={`Retirer ${g.name} du partage`}
                   onClick={() => onRemove(g.id)}
                 >
                   ✕
@@ -70,34 +89,77 @@ export default function GuestBar({ guests, organizerId, disabled, onAdd, onRenam
             </span>
           );
         })}
-        {!formOpen && !disabled && canAddMore && (
-          <button type="button" className="add-btn add-btn--sm" onClick={openAdd}>
-            + Ajouter une personne
+        {!pickerOpen && !editingId && !disabled && canAddMore && (
+          <button type="button" className="filter-btn guest-add-chip" onClick={openPicker}>
+            + Ajouter des personnes
           </button>
         )}
       </div>
 
-      {!canAddMore && !formOpen && !disabled && (
-        <p className="split-hint">{MAX_GUESTS} personnes maximum par commande de groupe.</p>
+      {pickerOpen && (
+        <div className="guest-picker">
+          <div className="guest-picker-header">
+            <span className="cart-per-person-title">Ajouter au partage</span>
+            <button type="button" className="text-btn" onClick={closeForms}>Terminé</button>
+          </div>
+
+          {!canAddMore ? (
+            <p className="split-hint">{MAX_GUESTS} personnes maximum par commande de groupe.</p>
+          ) : (
+            <>
+              {suggestions.length > 0 && (
+                <div className="guest-bar" aria-label="Amis récents">
+                  {suggestions.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className="filter-btn guest-chip guest-suggestion"
+                      onClick={() => pickSuggestion(c)}
+                    >
+                      <Avatar name={c.name} />
+                      {c.name}
+                      <span className="guest-suggestion-plus" aria-hidden="true">+</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <form className="guest-form" onSubmit={submit}>
+                <div className="guest-form-row">
+                  <input
+                    className={`card-input ${error ? "card-input--error" : ""}`}
+                    type="text"
+                    aria-label="Autre prénom"
+                    maxLength={MAX_NAME_LENGTH + 10}
+                    placeholder="Autre prénom"
+                    value={draft}
+                    onChange={(e) => { setDraft(e.target.value); setError(""); }}
+                    onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); closeForms(); } }}
+                  />
+                  <button type="submit" className="add-btn">Ajouter</button>
+                </div>
+              </form>
+            </>
+          )}
+          {error && <p className="field-error" role="alert">{error}</p>}
+        </div>
       )}
 
-      {formOpen && (
+      {editingId && (
         <form className="guest-form" onSubmit={submit}>
           <label className="card-label">
-            {editingId ? "Renommer" : "Prénom"}
+            Renommer
             <div className="guest-form-row">
               <input
                 className={`card-input ${error ? "card-input--error" : ""}`}
                 type="text"
                 autoFocus
                 maxLength={MAX_NAME_LENGTH + 10}
-                placeholder="ex. Hugo"
                 value={draft}
                 onChange={(e) => { setDraft(e.target.value); setError(""); }}
-                onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}
+                onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); closeForms(); } }}
               />
-              <button type="submit" className="add-btn">{editingId ? "Enregistrer" : "Ajouter"}</button>
-              <button type="button" className="remove-btn" aria-label="Annuler" onClick={close}>✕</button>
+              <button type="submit" className="add-btn">Enregistrer</button>
+              <button type="button" className="remove-btn" aria-label="Annuler" onClick={closeForms}>✕</button>
             </div>
           </label>
           {error && <p className="field-error" role="alert">{error}</p>}

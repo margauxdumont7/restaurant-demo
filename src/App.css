@@ -1288,6 +1288,49 @@ body {
   min-height: calc(100vh - 64px);
 }
 
+.guest-column {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.guest-back {
+  align-self: flex-start;
+  font-size: 0.875rem;
+}
+
+.bill-status {
+  background: #f8f4ef;
+  border: 1px solid #ede9e4;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bill-status-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #1a271f;
+}
+
+.bill-status-row--muted {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #6b7c71;
+}
+
+.bill-status-left {
+  color: #008f84;
+  font-weight: 800;
+}
+
 .guest-card {
   max-height: none;
   box-shadow: 0 4px 16px rgba(26, 39, 31, 0.10);
@@ -1339,4 +1382,84 @@ body {
   align-items: center;
   justify-content: center;
   margin-bottom: 4px;
+}
+
+/* Ajout de personnes : puce « + Ajouter des personnes » et suggestions */
+.guest-add-chip {
+  padding: 4px 12px;
+  font-size: 0.8rem;
+  border-style: dashed;
+  color: #008f84;
+}
+
+.guest-picker {
+  border: 1px solid #ede9e4;
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #ffffff;
+}
+
+.guest-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.guest-suggestion {
+  cursor: pointer;
+  padding-right: 10px;
+}
+
+.guest-suggestion-plus {
+  font-weight: 800;
+  color: #00c1b2;
+}
+
+.guest-suggestion:hover .guest-suggestion-plus {
+  color: inherit;
+}
+
+/* Panier verrouillé : suivi des paiements du groupe */
+.cart-group {
+  border: 1px solid #ede9e4;
+  border-radius: 8px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cart-group-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.group-tracker--compact .waiting-list {
+  margin: 12px 0 0;
+}
+
+.group-tracker--compact .waiting-row-main {
+  font-size: 0.85rem;
+  gap: 8px;
+}
+
+.group-tracker--compact .waiting-row-actions {
+  padding-left: 30px;
+}
+
+.cart-group-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cart-group-actions .modal-btn-primary,
+.cart-group-actions .modal-btn-secondary {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 0.875rem;
 }

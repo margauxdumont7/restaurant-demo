@@ -1,14 +1,12 @@
 import { useState, useEffect } from "react";
 import CardForm from "./CardForm";
-import { Avatar, PersonCard, ProgressBar, StatusPill, WhoOwes } from "./SplitUI";
+import GroupTracker from "./GroupTracker";
+import { Avatar, PersonCard, StatusPill, WhoOwes } from "./SplitUI";
 import { displayName, formatEuro, lineCents } from "../split";
 import {
   coverRemaining,
   createGroupOrder,
-  guestLink,
-  paidAmount,
   pendingAmount,
-  settledPeople,
   useStoredOrder,
 } from "../groupOrder";
 
@@ -34,6 +32,7 @@ export default function PaymentModal({
   organizerId,
   splitActive,
   resumeOrderNumber,
+  resumeStep = "waiting",
   onClose,
   onSuccess,
   onGroupCreated,
@@ -41,9 +40,8 @@ export default function PaymentModal({
 }) {
   const [orderNumber] = useState(() => resumeOrderNumber ?? generateOrderNumber());
   const [orderTime] = useState(() => new Date());
-  const [step, setStep] = useState(() => (resumeOrderNumber ? "waiting" : "summary"));
+  const [step, setStep] = useState(() => (resumeOrderNumber ? resumeStep : "summary"));
   const [payMode, setPayMode] = useState(null); // R14 — nothing preselected
-  const [copiedId, setCopiedId] = useState(null);
 
   const inGroupFlow = GROUP_STEPS.includes(step);
   const order = useStoredOrder(inGroupFlow ? orderNumber : null);
@@ -96,16 +94,6 @@ export default function PaymentModal({
     setStep("card");
   }
 
-  async function copyLink(guestId) {
-    const link = guestLink(orderNumber, guestId);
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopiedId(guestId);
-      setTimeout(() => setCopiedId((id) => (id === guestId ? null : id)), 1800);
-    } catch {
-      window.prompt("Copiez ce lien de paiement :", link);
-    }
-  }
 
   const owesOrganizer = split.people.filter((p) => p.guestId !== organizerId && p.total > 0);
 
@@ -246,42 +234,7 @@ export default function PaymentModal({
               Commande {order.orderNumber} · envoyée au restaurant dès que tout le monde a payé
             </p>
 
-            <div className="progress-label">
-              <span>{formatEuro(paidAmount(order))} payés sur {formatEuro(order.total)}</span>
-              <span>{settledPeople(order).length}/{order.people.length}</span>
-            </div>
-            <ProgressBar value={paidAmount(order)} max={order.total} />
-
-            <ul className="waiting-list">
-              {order.people.map((p) => (
-                <li key={p.guestId} className="waiting-row">
-                  <div className="waiting-row-main">
-                    <Avatar name={p.name} large />
-                    <span className="person-row-name">
-                      {displayName(p)}
-                      {p.items.length === 0 && <span className="person-row-note"> · Aucun article</span>}
-                    </span>
-                    <span className="waiting-amount">{formatEuro(p.total)}</span>
-                    <StatusPill status={p.status} organizerName={order.organizerName} />
-                  </div>
-                  {p.status === "pending" && (
-                    <div className="waiting-row-actions">
-                      <button type="button" className="add-btn add-btn--sm" onClick={() => copyLink(p.guestId)}>
-                        {copiedId === p.guestId ? "Copié ✓" : "Copier le lien"}
-                      </button>
-                      <a
-                        className="text-btn"
-                        href={guestLink(order.orderNumber, p.guestId)}
-                        target="_blank"
-                        rel="noopener"
-                      >
-                        Ouvrir ↗
-                      </a>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <GroupTracker order={order} />
 
             <div className="modal-actions">
               <button className="modal-btn-secondary" onClick={onClose}>Fermer</button>

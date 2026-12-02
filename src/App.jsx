@@ -25,20 +25,24 @@ import "./App.css";
 const ORGANIZER_ID = "organizer";
 const DEFAULT_ORGANIZER = { id: ORGANIZER_ID, name: "Léa" };
 
-// Mode démo (`?demo=1`) : les 4 invités et les 6 lignes de la spec, non attribuées.
-const isDemo = new URLSearchParams(window.location.search).get("demo") === "1";
-const DEMO_GUESTS = [
-  DEFAULT_ORGANIZER,
+// Amis récents proposés dans « + Ajouter des personnes » (prototype : liste fixe).
+const RECENT_CONTACTS = [
   { id: "hugo", name: "Hugo" },
   { id: "ines", name: "Inès" },
   { id: "sam", name: "Sam" },
 ];
+
+// Mode démo (`?demo=1`) : les 6 plats de la spec dans le panier, partage désactivé.
+// Le participant active lui-même « Partager l'addition » et ajoute Hugo, Inès et Sam.
+const isDemo = new URLSearchParams(window.location.search).get("demo") === "1";
 function demoCart() {
-  return [7, 7, 5, 3, 12, 10].map((id) => ({
-    ...dishes.find((d) => d.id === id),
-    quantity: 1,
-    lineId: newLineId(),
-  }));
+  return mergeLines(
+    [7, 7, 5, 3, 12, 10].map((id) => ({
+      ...dishes.find((d) => d.id === id),
+      quantity: 1,
+      lineId: newLineId(),
+    }))
+  );
 }
 
 // Routage minimal par hash : `#/pay/<orderNumber>/<guestId>` affiche la vue invité.
@@ -46,11 +50,15 @@ function subscribeHash(cb) {
   window.addEventListener("hashchange", cb);
   return () => window.removeEventListener("hashchange", cb);
 }
-function useGuestRoute() {
-  const hash = useSyncExternalStore(subscribeHash, () => window.location.hash);
+function useHash() {
+  return useSyncExternalStore(subscribeHash, () => window.location.hash);
+}
+function parseGuestRoute(hash) {
   const match = hash.match(/^#\/pay\/([^/]+)\/([^/]+)\/?$/);
   return match ? { orderNumber: decodeURIComponent(match[1]), guestId: decodeURIComponent(match[2]) } : null;
 }
+// `#/groupe` : rouvre le suivi de la commande de groupe (bouton « ← Retour » de la page invité).
+const GROUP_HASH = "#/groupe";
 
 function AppHeader({ children }) {
   return (
@@ -72,18 +80,24 @@ function AppHeader({ children }) {
 export default function App() {
   const [cart, setCart] = useState(() => (isDemo ? demoCart() : []));
   const [selectedCategory, setSelectedCategory] = useState("Tout");
-  const [showPayment, setShowPayment] = useState(false);
+  const [paymentStep, setPaymentStep] = useState(null); // null = modal fermé
   const [cartOpen, setCartOpen] = useState(isDemo);
 
-  const [splitEnabled, setSplitEnabled] = useState(isDemo);
-  const [guests, setGuests] = useState(() => (isDemo ? DEMO_GUESTS : [DEFAULT_ORGANIZER]));
+  const [splitEnabled, setSplitEnabled] = useState(false);
+  const [guests, setGuests] = useState([DEFAULT_ORGANIZER]);
+  const [contacts, setContacts] = useState(RECENT_CONTACTS);
   const [assigningLineId, setAssigningLineId] = useState(null);
   const [removingGuestId, setRemovingGuestId] = useState(null);
 
-  const guestRoute = useGuestRoute();
+  const hash = useHash();
+  const guestRoute = parseGuestRoute(hash);
   const currentOrderNumber = useCurrentOrderNumber();
   const currentOrder = useStoredOrder(currentOrderNumber);
   const locked = currentOrder?.status === "awaiting_payments"; // R15
+
+  // Le suivi s'ouvre aussi en revenant de la page invité (`#/groupe`).
+  const modalStep = paymentStep ?? (hash === GROUP_HASH && currentOrder ? "waiting" : null);
+  const suggestions = contacts.filter((c) => !guests.some((g) => g.id === c.id));
 
   const splitActive = splitEnabled && guests.length >= 2; // R2
   const split = useMemo(() => computeSplit(cart, guests), [cart, guests]);
@@ -127,8 +141,21 @@ export default function App() {
     if (guests.length >= MAX_GUESTS) return `${MAX_GUESTS} personnes maximum par commande de groupe.`;
     const { name, error } = validateGuestName(raw, guests);
     if (error) return error;
-    const id = guestIdFor(name, guests.map((g) => g.id).concat(ORGANIZER_ID));
-    setGuests((gs) => [...gs, { id, name }]);
+    // Un prénom tapé qui correspond à un ami récent reprend cet ami.
+    const known = contacts.find((c) => c.name.toLowerCase() === name.toLowerCase());
+    if (known) return addSuggestion(known);
+    const takenIds = guests.concat(contacts).map((g) => g.id).concat(ORGANIZER_ID);
+    const contact = { id: guestIdFor(name, takenIds), name };
+    setContacts((cs) => [...cs, contact]); // retiré plus tard, il reviendra dans les suggestions
+    setGuests((gs) => [...gs, contact]);
+    return null;
+  }
+
+  function addSuggestion(contact) {
+    if (guests.length >= MAX_GUESTS) return `${MAX_GUESTS} personnes maximum par commande de groupe.`;
+    const { error } = validateGuestName(contact.name, guests);
+    if (error) return error;
+    setGuests((gs) => [...gs, { id: contact.id, name: contact.name }]);
     return null;
   }
 
@@ -136,6 +163,7 @@ export default function App() {
     const { name, error } = validateGuestName(raw, guests, id);
     if (error) return error;
     setGuests((gs) => gs.map((g) => (g.id === id ? { ...g, name } : g)));
+    setContacts((cs) => cs.map((c) => (c.id === id ? { ...c, name } : c)));
     return null;
   }
 
@@ -155,10 +183,20 @@ export default function App() {
     setAssigningLineId(null);
   }
 
+  function closePayment() {
+    setPaymentStep(null);
+    if (window.location.hash === GROUP_HASH) window.location.hash = "";
+  }
+
   function finishGroupOrder() {
     clearCurrentOrder();
-    setShowPayment(false);
+    closePayment();
     setCart([]);
+  }
+
+  function openGroupOrder(step = "waiting") {
+    setCartOpen(false);
+    setPaymentStep(step);
   }
 
   // ─── Vue du lien invité ───
@@ -193,7 +231,7 @@ export default function App() {
 
       {currentOrder && (
         <div className="group-banner">
-          <button type="button" className="delivery-eta group-banner-btn" onClick={() => setShowPayment(true)}>
+          <button type="button" className="delivery-eta group-banner-btn" onClick={() => openGroupOrder()}>
             {currentOrder.status === "sent" ? (
               <>✓ Commande de groupe envoyée au restaurant · Voir</>
             ) : (
@@ -225,8 +263,11 @@ export default function App() {
         isOpen={cartOpen}
         onClose={() => setCartOpen(false)}
         onRemove={removeFromCart}
-        onCheckout={() => { setCartOpen(false); setShowPayment(true); }}
+        onCheckout={() => { setCartOpen(false); setPaymentStep("summary"); }}
         guests={guests}
+        suggestions={suggestions}
+        groupOrder={locked ? currentOrder : null}
+        onOpenGroupOrder={openGroupOrder}
         organizerId={ORGANIZER_ID}
         splitEnabled={splitEnabled}
         splitActive={splitActive}
@@ -234,6 +275,7 @@ export default function App() {
         locked={locked}
         onToggleSplit={toggleSplit}
         onAddGuest={addGuest}
+        onAddSuggestion={addSuggestion}
         onRenameGuest={renameGuest}
         onRemoveGuest={requestRemoveGuest}
         bulkActive={hasBulkLines(cart)}
@@ -271,15 +313,16 @@ export default function App() {
         </div>
       )}
 
-      {showPayment && (
+      {modalStep && (
         <PaymentModal
           cart={cart}
           split={split}
           organizerId={ORGANIZER_ID}
           splitActive={splitActive}
           resumeOrderNumber={currentOrder ? currentOrderNumber : null}
-          onClose={() => setShowPayment(false)}
-          onSuccess={() => { setCart([]); setShowPayment(false); }}
+          resumeStep={modalStep}
+          onClose={closePayment}
+          onSuccess={() => { setCart([]); closePayment(); }}
           onGroupCreated={setCurrentOrder}
           onGroupDone={finishGroupOrder}
         />

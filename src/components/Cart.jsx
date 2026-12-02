@@ -1,4 +1,6 @@
 import GuestBar from "./GuestBar";
+import GroupTracker from "./GroupTracker";
+import { pendingAmount } from "../groupOrder";
 import { Avatar } from "./SplitUI";
 import { formatEuro, lineAssignees, lineCents, plural } from "../split";
 
@@ -10,7 +12,10 @@ export default function Cart({
   onCheckout,
   // partage de l'addition
   guests,
+  suggestions,
   organizerId,
+  groupOrder,
+  onOpenGroupOrder,
   splitEnabled,
   splitActive,
   split,
@@ -18,6 +23,7 @@ export default function Cart({
   bulkActive,
   onToggleSplit,
   onAddGuest,
+  onAddSuggestion,
   onRenameGuest,
   onRemoveGuest,
   onAssign,
@@ -34,12 +40,27 @@ export default function Cart({
         <button type="button" className="cart-close-btn" aria-label="Fermer le panier" onClick={onClose}>✕</button>
       </div>
 
-      {locked && (
-        <p className="split-hint split-hint--locked">
-          🔒 Votre commande de groupe attend les paiements. Le panier est verrouillé jusqu'à son envoi.
-        </p>
+      {locked && groupOrder && (
+        <section className="cart-group" aria-label="Paiements du groupe">
+          <div className="cart-group-header">
+            <p className="cart-per-person-title">Paiements du groupe · {groupOrder.orderNumber}</p>
+            <p className="split-hint">
+              La commande part au restaurant dès que tout le monde a payé. Le panier ne peut plus être modifié.
+            </p>
+          </div>
+          <GroupTracker order={groupOrder} compact />
+          <div className="cart-group-actions">
+            <button type="button" className="modal-btn-secondary" onClick={() => onOpenGroupOrder("waiting")}>
+              Voir le suivi
+            </button>
+            <button type="button" className="modal-btn-primary" onClick={() => onOpenGroupOrder("cover-card")}>
+              Payer le reste ({formatEuro(pendingAmount(groupOrder))})
+            </button>
+          </div>
+        </section>
       )}
 
+      {!locked && (
       <button
         type="button"
         className={`filter-btn split-toggle ${splitEnabled ? "active" : ""}`}
@@ -50,14 +71,17 @@ export default function Cart({
       >
         👥 Partager l'addition
       </button>
+      )}
 
-      {splitEnabled && (
+      {splitEnabled && !locked && (
         <>
           <GuestBar
             guests={guests}
+            suggestions={suggestions}
             organizerId={organizerId}
             disabled={locked}
             onAdd={onAddGuest}
+            onAddSuggestion={onAddSuggestion}
             onRename={onRenameGuest}
             onRemove={onRemoveGuest}
           />
@@ -76,16 +100,16 @@ export default function Cart({
           onClick={onToggleSplitRemaining}
         >
           <span className="toggle-box" aria-hidden="true">{bulkActive ? "✓" : ""}</span>
-          Partager le reste entre tous
+          Partager l'addition équitablement
         </button>
       )}
 
       {cart.length === 0 ? (
-        <p className="cart-empty">Aucun article pour l'instant.</p>
+        !locked && <p className="cart-empty">Aucun article pour l'instant.</p>
       ) : (
         <ul className="cart-list">
           {cart.map((item) => {
-            const people = splitEnabled ? lineAssignees(item, guests) : [];
+            const people = splitActive ? lineAssignees(item, guests) : [];
             return (
               <li key={item.lineId} className="cart-item-wrap">
                 <div className="cart-item">
@@ -99,7 +123,7 @@ export default function Cart({
                     <button className="remove-btn" aria-label={`Supprimer ${item.name}`} onClick={() => onRemove(item.lineId)}>✕</button>
                   )}
                 </div>
-                {splitEnabled && (
+                {splitActive && (
                   <div className="cart-item-assign">
                     {people.length === 0 ? (
                       <button className="add-btn add-btn--sm" disabled={locked} onClick={() => onAssign(item.lineId)}>
@@ -141,6 +165,7 @@ export default function Cart({
         </ul>
       )}
 
+      {!(locked && cart.length === 0) && (
       <div className="cart-totals">
         <div className="cart-totals-row">
           <span>Sous-total</span>
@@ -155,8 +180,9 @@ export default function Cart({
           <span>{formatEuro(split.total)}</span>
         </div>
       </div>
+      )}
 
-      {splitActive && cart.length > 0 && (
+      {splitActive && cart.length > 0 && !locked && (
         <div className="cart-per-person">
           <p className="cart-per-person-title">Par personne</p>
           {split.people.map((p) => (
@@ -181,13 +207,15 @@ export default function Cart({
         </p>
       )}
 
-      <button
-        className="checkout-btn"
-        disabled={cart.length === 0 || unassigned > 0 || locked}
-        onClick={onCheckout}
-      >
-        Commander
-      </button>
+      {!locked && (
+        <button
+          className="checkout-btn"
+          disabled={cart.length === 0 || unassigned > 0}
+          onClick={onCheckout}
+        >
+          Commander
+        </button>
+      )}
     </aside>
   );
 }
