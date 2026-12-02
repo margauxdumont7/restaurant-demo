@@ -1,6 +1,6 @@
 const CATEGORIES = ["All", "Starters", "Mains", "Desserts"];
 
-export default function Menu({ dishes, selectedCategory, onCategoryChange, onAddToCart }) {
+export default function Menu({ dishes, selectedCategory, onCategoryChange, onAddToCart, addDisabled = false }) {
   const filteredDishes = dishes;
 
   return (
@@ -28,7 +28,12 @@ export default function Menu({ dishes, selectedCategory, onCategoryChange, onAdd
               <p>{dish.description}</p>
               <div className="dish-footer">
                 <span className="dish-price">€{dish.price.toFixed(2)}</span>
-                <button className="add-btn" onClick={() => onAddToCart(dish)}>
+                <button
+                  className="add-btn"
+                  disabled={addDisabled}
+                  title={addDisabled ? "Your group order is waiting for payments" : undefined}
+                  onClick={() => onAddToCart(dish)}
+                >
                   Add to cart
                 </button>
               </div>
