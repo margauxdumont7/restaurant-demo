@@ -1,6 +1,8 @@
-const CATEGORIES = ["All", "Starters", "Mains", "Desserts"];
+import { formatEuro } from "../split";
 
-export default function Menu({ dishes, selectedCategory, onCategoryChange, onAddToCart }) {
+const CATEGORIES = ["Tout", "Entrées", "Plats", "Desserts"];
+
+export default function Menu({ dishes, selectedCategory, onCategoryChange, onAddToCart, addDisabled = false }) {
   const filteredDishes = dishes;
 
   return (
@@ -27,9 +29,14 @@ export default function Menu({ dishes, selectedCategory, onCategoryChange, onAdd
               <h3>{dish.name}</h3>
               <p>{dish.description}</p>
               <div className="dish-footer">
-                <span className="dish-price">€{dish.price.toFixed(2)}</span>
-                <button className="add-btn" onClick={() => onAddToCart(dish)}>
-                  Add to cart
+                <span className="dish-price">{formatEuro(Math.round(dish.price * 100))}</span>
+                <button
+                  className="add-btn"
+                  disabled={addDisabled}
+                  title={addDisabled ? "Votre commande de groupe attend les paiements" : undefined}
+                  onClick={() => onAddToCart(dish)}
+                >
+                  Ajouter
                 </button>
               </div>
             </div>

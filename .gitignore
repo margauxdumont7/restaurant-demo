@@ -27,3 +27,4 @@ dist-ssr
 bugs.md
 .vercel
 .env*
+.claude/
