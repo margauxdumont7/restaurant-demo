@@ -1,6 +1,6 @@
 import GuestBar from "./GuestBar";
 import { Avatar } from "./SplitUI";
-import { formatEuro, lineCents, lineParticipants } from "../split";
+import { formatEuro, lineAssignees, lineCents, plural } from "../split";
 
 export default function Cart({
   cart,
@@ -8,33 +8,35 @@ export default function Cart({
   onClose,
   onRemove,
   onCheckout,
-  // split the bill
+  // partage de l'addition
   guests,
   organizerId,
   splitEnabled,
   splitActive,
   split,
   locked,
+  bulkActive,
   onToggleSplit,
   onAddGuest,
   onRenameGuest,
   onRemoveGuest,
   onAssign,
-  onSplitRemaining,
+  onRemoveAssignee,
+  onToggleSplitRemaining,
 }) {
   const unassigned = splitActive ? split.unassignedCount : 0;
-  const guestName = Object.fromEntries(guests.map((g) => [g.id, g.name]));
+  const showSplitRemaining = splitActive && !locked && cart.length > 0 && (unassigned > 0 || bulkActive);
 
   return (
     <aside id="cart-panel" className={`cart ${isOpen ? "cart--open" : ""}`} aria-hidden={!isOpen} inert={!isOpen}>
       <div className="cart-header">
-        <h2>Your Order</h2>
-        <button type="button" className="cart-close-btn" aria-label="Close order panel" onClick={onClose}>✕</button>
+        <h2>Votre commande</h2>
+        <button type="button" className="cart-close-btn" aria-label="Fermer le panier" onClick={onClose}>✕</button>
       </div>
 
       {locked && (
         <p className="split-hint split-hint--locked">
-          🔒 Your group order is waiting for payments. The cart is locked until it is sent.
+          🔒 Votre commande de groupe attend les paiements. Le panier est verrouillé jusqu'à son envoi.
         </p>
       )}
 
@@ -43,10 +45,10 @@ export default function Cart({
         className={`filter-btn split-toggle ${splitEnabled ? "active" : ""}`}
         aria-pressed={splitEnabled}
         disabled={locked || (!splitEnabled && cart.length === 0)}
-        title={cart.length === 0 && !splitEnabled ? "Add an item first" : undefined}
+        title={cart.length === 0 && !splitEnabled ? "Ajoutez d'abord un article" : undefined}
         onClick={onToggleSplit}
       >
-        👥 Split the bill
+        👥 Partager l'addition
       </button>
 
       {splitEnabled && (
@@ -60,17 +62,30 @@ export default function Cart({
             onRemove={onRemoveGuest}
           />
           {!splitActive && !locked && (
-            <p className="split-hint">Add at least one guest to split the bill.</p>
+            <p className="split-hint">Ajoutez au moins une personne pour partager l'addition.</p>
           )}
         </>
       )}
 
+      {showSplitRemaining && (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={bulkActive}
+          className={`filter-btn split-remaining-toggle ${bulkActive ? "active" : ""}`}
+          onClick={onToggleSplitRemaining}
+        >
+          <span className="toggle-box" aria-hidden="true">{bulkActive ? "✓" : ""}</span>
+          Partager le reste entre tous
+        </button>
+      )}
+
       {cart.length === 0 ? (
-        <p className="cart-empty">No items yet.</p>
+        <p className="cart-empty">Aucun article pour l'instant.</p>
       ) : (
         <ul className="cart-list">
           {cart.map((item) => {
-            const parts = splitEnabled ? lineParticipants(item, guests) : [];
+            const people = splitEnabled ? lineAssignees(item, guests) : [];
             return (
               <li key={item.lineId} className="cart-item-wrap">
                 <div className="cart-item">
@@ -81,35 +96,42 @@ export default function Cart({
                   </div>
                   <span className="cart-item-price">{formatEuro(lineCents(item))}</span>
                   {!locked && (
-                    <button className="remove-btn" aria-label={`Remove ${item.name}`} onClick={() => onRemove(item.lineId)}>✕</button>
+                    <button className="remove-btn" aria-label={`Supprimer ${item.name}`} onClick={() => onRemove(item.lineId)}>✕</button>
                   )}
                 </div>
                 {splitEnabled && (
                   <div className="cart-item-assign">
-                    {parts.length === 0 ? (
+                    {people.length === 0 ? (
                       <button className="add-btn add-btn--sm" disabled={locked} onClick={() => onAssign(item.lineId)}>
-                        Assign
+                        Attribuer
                       </button>
                     ) : (
-                      <button
-                        type="button"
-                        className="assigned-btn"
-                        disabled={locked}
-                        title="Edit assignment"
-                        onClick={() => onAssign(item.lineId)}
-                      >
-                        <span className="avatar-stack">
-                          {parts.map((p) => <Avatar key={p.guestId} name={guestName[p.guestId]} />)}
-                        </span>
-                        <span className="assigned-names">
-                          {parts.length === 1
-                            ? guestName[parts[0].guestId]
-                            : item.split.mode === "custom"
-                              ? parts.map((p) => `${guestName[p.guestId]} ×${p.weight}`).join(" · ")
-                              : `Shared by ${parts.length}`}
-                        </span>
-                        {!locked && <span className="assigned-edit">Edit</span>}
-                      </button>
+                      <div className="assignee-chips">
+                        {people.length > 1 && (
+                          <span className="assignee-share">{people.length} parts égales ·</span>
+                        )}
+                        {people.map((g) => (
+                          <span key={g.id} className="assignee-chip">
+                            <Avatar name={g.name} />
+                            {g.name}
+                            {!locked && (
+                              <button
+                                type="button"
+                                className="remove-btn assignee-chip-remove"
+                                aria-label={`Retirer ${g.name} de ${item.name}`}
+                                onClick={() => onRemoveAssignee(item.lineId, g.id)}
+                              >
+                                ✕
+                              </button>
+                            )}
+                          </span>
+                        ))}
+                        {!locked && (
+                          <button type="button" className="text-btn" onClick={() => onAssign(item.lineId)}>
+                            Modifier
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}
@@ -119,19 +141,13 @@ export default function Cart({
         </ul>
       )}
 
-      {splitActive && unassigned > 0 && !locked && (
-        <button type="button" className="add-btn split-remaining-btn" onClick={onSplitRemaining}>
-          Split remaining equally
-        </button>
-      )}
-
       <div className="cart-totals">
         <div className="cart-totals-row">
-          <span>Subtotal</span>
+          <span>Sous-total</span>
           <span>{formatEuro(split.subtotal)}</span>
         </div>
         <div className="cart-totals-row">
-          <span>Tax (20%)</span>
+          <span>TVA (20 %)</span>
           <span>{formatEuro(split.tax)}</span>
         </div>
         <div className="cart-totals-row total">
@@ -142,26 +158,26 @@ export default function Cart({
 
       {splitActive && cart.length > 0 && (
         <div className="cart-per-person">
-          <p className="cart-per-person-title">Per person</p>
+          <p className="cart-per-person-title">Par personne</p>
           {split.people.map((p) => (
             <div key={p.guestId} className="person-row">
               <Avatar name={p.name} />
               <span className="person-row-name">
-                {p.guestId === organizerId ? `${p.name} (You)` : p.name}
-                {p.items.length === 0 && <span className="person-row-note"> · No items</span>}
+                {p.guestId === organizerId ? `${p.name} (vous)` : p.name}
+                {p.items.length === 0 && <span className="person-row-note"> · Aucun article</span>}
               </span>
               <span>{formatEuro(p.total)}</span>
             </div>
           ))}
           {unassigned > 0 && (
-            <p className="split-hint">Totals update as you assign the remaining items.</p>
+            <p className="split-hint">Les totaux se mettent à jour au fil des attributions.</p>
           )}
         </div>
       )}
 
       {unassigned > 0 && !locked && (
         <p className="checkout-hint" role="status">
-          {unassigned} item{unassigned > 1 ? "s" : ""} not assigned
+          {plural(unassigned, "article non attribué", "articles non attribués")}
         </p>
       )}
 
@@ -170,7 +186,7 @@ export default function Cart({
         disabled={cart.length === 0 || unassigned > 0 || locked}
         onClick={onCheckout}
       >
-        Place Order
+        Commander
       </button>
     </aside>
   );

@@ -858,10 +858,6 @@ body {
   border-radius: 8px;
 }
 
-.split-hint--panel {
-  margin: -6px 0 14px;
-}
-
 /* Cart: per-line assignment */
 .cart-item-wrap {
   display: flex;
@@ -874,40 +870,76 @@ body {
   display: flex;
 }
 
-.assigned-btn {
+/* Cart: people on each line, with ✕ to remove one */
+.assignee-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.assignee-share {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #9aaba0;
+}
+
+.assignee-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 2px 2px 2px;
+  border: 1px solid #ede9e4;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #1a271f;
+  background: #ffffff;
+}
+
+.assignee-chip .avatar {
+  width: 18px;
+  height: 18px;
+  font-size: 0.62rem;
+}
+
+.assignee-chip-remove {
+  font-size: 0.65rem;
+  padding: 1px 4px 1px 2px;
+}
+
+.assignee-chips .text-btn {
+  font-size: 0.75rem;
+  margin-left: 2px;
+}
+
+/* "Partager le reste entre tous": on/off toggle */
+.split-remaining-toggle {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: none;
-  border: none;
-  padding: 0;
-  font: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-
-.assigned-btn:disabled {
-  cursor: default;
-}
-
-.assigned-names {
-  font-size: 0.75rem;
-  color: #6b7c71;
-  font-weight: 600;
-}
-
-.assigned-edit {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #00a99c;
-}
-
-.assigned-btn:hover .assigned-edit {
-  text-decoration: underline;
-}
-
-.split-remaining-btn {
   align-self: flex-start;
+  padding: 7px 14px 7px 10px;
+  font-size: 0.8rem;
+}
+
+.toggle-box {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid #d8d4cf;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #00c1b2;
+  font-size: 0.7rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.split-remaining-toggle.active .toggle-box {
+  border-color: #ffffff;
 }
 
 /* Cart: per person recap */
@@ -972,17 +1004,6 @@ body {
   margin: -12px 0 18px;
 }
 
-.segmented {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-.segmented .filter-btn {
-  flex: 1;
-  padding: 8px 10px;
-}
-
 .assign-list {
   list-style: none;
   display: flex;
@@ -1031,48 +1052,6 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-}
-
-.assign-pct {
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: #9aaba0;
-}
-
-/* Shares stepper − 2 + */
-.stepper {
-  display: inline-flex;
-  align-items: center;
-  border: 1.5px solid #d8d4cf;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.stepper button {
-  width: 26px;
-  height: 26px;
-  border: none;
-  background: white;
-  color: #1a271f;
-  font-size: 0.95rem;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.stepper button:hover:not(:disabled) {
-  color: #00c1b2;
-}
-
-.stepper button:disabled {
-  color: #c8c4bf;
-  cursor: not-allowed;
-}
-
-.stepper span {
-  min-width: 22px;
-  text-align: center;
-  font-size: 0.85rem;
-  font-weight: 800;
 }
 
 /* Split by person cards */

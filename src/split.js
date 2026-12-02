@@ -1,20 +1,21 @@
-// Split-the-bill calculations (spec rules R6–R12).
-// Everything is computed in integer cents, never in floats.
+// Calculs du partage de l'addition (règles R6 à R12 de la spec).
+// Tout est calculé en centimes entiers, jamais en flottants.
+// Un article est toujours partagé à parts égales entre les personnes cochées
+// (line.assignees = liste d'ids d'invités).
 
 export const TAX_RATE_PERCENT = 20;
 export const MAX_GUESTS = 8;
 export const MAX_NAME_LENGTH = 20;
-export const MAX_WEIGHT = 10;
 
-/** R6 — price of a cart line in cents. */
+/** R6 — prix d'une ligne du panier, en centimes. */
 export function lineCents(line) {
   return Math.round(line.price * 100) * (line.quantity ?? 1);
 }
 
 /**
- * R7 + R8 — split `total` cents according to integer `weights`, using the
- * largest-remainder method. Ties go to the earliest index (guest-list order).
- * The returned amounts always add up to `total`.
+ * R7 + R8 — répartit `total` centimes selon des `weights` entiers, avec la
+ * méthode du plus fort reste. En cas d'égalité, l'ordre de la liste départage
+ * (l'organisateur en premier). La somme des parts est toujours égale à `total`.
  */
 export function allocate(total, weights) {
   const sum = weights.reduce((a, b) => a + b, 0);
@@ -29,24 +30,17 @@ export function allocate(total, weights) {
   return shares;
 }
 
-/** R4 — participants of a line, in guest-list order, with their weight. */
-export function lineParticipants(line, guests) {
-  const split = line.split;
-  if (!split) return [];
-  return guests
-    .filter((g) => split.weights[g.id] > 0)
-    .map((g) => ({
-      guestId: g.id,
-      weight: split.mode === "custom" ? split.weights[g.id] : 1,
-    }));
+/** Personnes assignées à une ligne, dans l'ordre de la liste d'invités. */
+export function lineAssignees(line, guests) {
+  const ids = line.assignees ?? [];
+  return guests.filter((g) => ids.includes(g.id));
 }
 
-/** Each participant's share of one line, in cents. */
+/** Part de chaque personne sur une ligne (partage égal), en centimes. */
 export function lineShares(line, guests) {
-  const parts = lineParticipants(line, guests);
-  const weightSum = parts.reduce((a, p) => a + p.weight, 0);
-  const amounts = allocate(lineCents(line), parts.map((p) => p.weight));
-  return parts.map((p, i) => ({ ...p, weightSum, cents: amounts[i] }));
+  const people = lineAssignees(line, guests);
+  const amounts = allocate(lineCents(line), people.map(() => 1));
+  return people.map((g, i) => ({ guestId: g.id, count: people.length, cents: amounts[i] }));
 }
 
 export function taxOf(subtotalCents) {
@@ -54,9 +48,9 @@ export function taxOf(subtotalCents) {
 }
 
 /**
- * Full breakdown of the order (R9–R11).
- * Tax is split pro rata of personal subtotals with the same largest-remainder
- * method, so the sum of personal totals always equals the order total.
+ * Répartition complète de la commande (R9 à R11).
+ * La taxe est répartie au prorata des sous-totaux, avec la même méthode du plus
+ * fort reste : la somme des totaux individuels est toujours égale au total.
  */
 export function computeSplit(cart, guests) {
   const subtotal = cart.reduce((sum, line) => sum + lineCents(line), 0);
@@ -88,16 +82,16 @@ export function computeSplit(cart, guests) {
         name: line.name,
         emoji: line.emoji,
         quantity: line.quantity ?? 1,
-        num: s.weight,
-        den: s.weightSum,
+        num: 1,
+        den: s.count,
         cents: s.cents,
       });
       person.subtotal += s.cents;
     }
   }
 
-  // While some lines are still unassigned, only the assigned part is taxed per
-  // person. Once everything is assigned this is exactly the order tax.
+  // Tant que des lignes ne sont pas attribuées, seule la partie attribuée est
+  // taxée par personne. Une fois tout attribué, c'est exactement la taxe totale.
   const taxes = allocate(taxOf(assignedSubtotal), people.map((p) => p.subtotal));
   people.forEach((p, i) => {
     p.tax = taxes[i];
@@ -114,52 +108,46 @@ export function computeSplit(cart, guests) {
   };
 }
 
-// ─── Display helpers (R12) ───────────────────────────────
+// ─── Affichage (R12) ─────────────────────────────────────
 
+/** Format français : 15,06 € (espace insécable avant €). */
 export function formatEuro(cents) {
-  return "€" + (cents / 100).toFixed(2);
-}
-
-/** Indicative only, never used in calculations. */
-export function percentLabel(weight, weightSum) {
-  return Math.round((weight * 100) / weightSum) + "%";
+  return (cents / 100).toFixed(2).replace(".", ",") + " €";
 }
 
 const VULGAR = {
-  "1/2": "½", "1/3": "⅓", "2/3": "⅔", "1/4": "¼", "3/4": "¾",
-  "1/5": "⅕", "2/5": "⅖", "3/5": "⅗", "4/5": "⅘", "1/6": "⅙", "5/6": "⅚",
-  "1/7": "⅐", "1/8": "⅛", "3/8": "⅜", "5/8": "⅝", "7/8": "⅞", "1/9": "⅑", "1/10": "⅒",
+  "1/2": "½", "1/3": "⅓", "1/4": "¼", "1/5": "⅕", "1/6": "⅙",
+  "1/7": "⅐", "1/8": "⅛", "1/9": "⅑", "1/10": "⅒",
 };
 
-function gcd(a, b) {
-  return b === 0 ? a : gcd(b, a % b);
-}
-
-/** "⅓", "⅔", "3/11"… or "" for a whole item. */
+/** "⅓", "¼"… ou "" pour un article entier. */
 export function fractionLabel(num, den) {
   if (num >= den) return "";
-  const d = gcd(num, den);
-  const key = `${num / d}/${den / d}`;
+  const key = `${num}/${den}`;
   return VULGAR[key] ?? key;
 }
 
-// ─── Guests (R3) ─────────────────────────────────────────
+export function plural(n, singular, pluralForm) {
+  return `${n} ${n > 1 ? pluralForm : singular}`;
+}
 
-/** Returns { name } when valid, { error } otherwise. */
+// ─── Invités (R3) ────────────────────────────────────────
+
+/** Renvoie { name } si le prénom est valide, { error } sinon. */
 export function validateGuestName(raw, guests, exceptId = null) {
   const name = (raw ?? "").trim();
-  if (!name) return { error: "Please enter a name." };
+  if (!name) return { error: "Saisissez un prénom." };
   if (name.length > MAX_NAME_LENGTH) {
-    return { error: `Names can be ${MAX_NAME_LENGTH} characters max.` };
+    return { error: `${MAX_NAME_LENGTH} caractères maximum.` };
   }
   const taken = guests.find(
     (g) => g.id !== exceptId && g.name.toLowerCase() === name.toLowerCase()
   );
-  if (taken) return { error: `${taken.name} is already in the group.` };
+  if (taken) return { error: `${taken.name} fait déjà partie du groupe.` };
   return { name };
 }
 
-/** URL-safe id from a name, unique among `takenIds` ("Inès" → "ines"). */
+/** Id utilisable dans une URL, unique parmi `takenIds` ("Inès" → "ines"). */
 export function guestIdFor(name, takenIds) {
   const base =
     name
@@ -167,16 +155,16 @@ export function guestIdFor(name, takenIds) {
       .replace(/[̀-ͯ]/g, "")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "guest";
+      .replace(/^-+|-+$/g, "") || "invite";
   let id = base;
   let n = 2;
   while (takenIds.includes(id)) id = `${base}-${n++}`;
   return id;
 }
 
-/** "Léa (You)" for the organizer, the plain name for everyone else. */
+/** "Léa (vous)" pour l'organisatrice, le prénom seul pour les autres. */
 export function displayName(person, organizerId) {
-  return person.isOrganizer || person.guestId === organizerId ? `${person.name} (You)` : person.name;
+  return person.isOrganizer || person.guestId === organizerId ? `${person.name} (vous)` : person.name;
 }
 
 export function initialOf(name) {

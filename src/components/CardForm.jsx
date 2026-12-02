@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-/** Card payment form, extracted from PaymentModal so the guest view can reuse it. */
-export default function CardForm({ title = "Payment Details", intro, payLabel, onPay, onBack, backLabel = "Back" }) {
+/** Formulaire carte, extrait de PaymentModal pour être réutilisé dans la vue invité. */
+export default function CardForm({ title = "Paiement", intro, payLabel, onPay, onBack, backLabel = "Retour" }) {
   const [form, setForm] = useState({ name: "", number: "", expiry: "", cvv: "" });
 
   function handleNumberChange(e) {
@@ -28,17 +28,17 @@ export default function CardForm({ title = "Payment Details", intro, payLabel, o
       {intro}
       <div className="card-form">
         <label className="card-label">
-          Name on card
+          Nom sur la carte
           <input
             className="card-input"
             type="text"
-            placeholder="Jane Smith"
+            placeholder="Marie Dupont"
             value={form.name}
             onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
           />
         </label>
         <label className="card-label">
-          Card number
+          Numéro de carte
           <input
             className="card-input"
             type="text"
@@ -50,18 +50,18 @@ export default function CardForm({ title = "Payment Details", intro, payLabel, o
         </label>
         <div className="card-row">
           <label className="card-label">
-            Expiry
+            Expiration
             <input
               className="card-input"
               type="text"
               inputMode="numeric"
-              placeholder="MM/YY"
+              placeholder="MM/AA"
               value={form.expiry}
               onChange={handleExpiryChange}
             />
           </label>
           <label className="card-label">
-            CVV
+            Cryptogramme
             <input
               className="card-input"
               type="text"

@@ -9,20 +9,23 @@ import { cartItemCount } from "./utils/cartQuantity";
 import {
   addDish,
   explodeLines,
+  hasBulkLines,
   mergeLines,
   newLineId,
+  removeAssignee,
   removeGuestFromLines,
   linesWithGuest,
-  splitRemainingEqually,
+  setAssignees,
+  toggleSplitRemaining,
 } from "./cartLines";
-import { computeSplit, guestIdFor, validateGuestName, MAX_GUESTS } from "./split";
+import { computeSplit, guestIdFor, plural, validateGuestName, MAX_GUESTS } from "./split";
 import { clearCurrentOrder, setCurrentOrder, settledPeople, useCurrentOrderNumber, useStoredOrder } from "./groupOrder";
 import "./App.css";
 
 const ORGANIZER_ID = "organizer";
 const DEFAULT_ORGANIZER = { id: ORGANIZER_ID, name: "Léa" };
 
-// Demo mode (`?demo=1`): 4 guests and the 6 lines from the spec, all unassigned.
+// Mode démo (`?demo=1`) : les 4 invités et les 6 lignes de la spec, non attribuées.
 const isDemo = new URLSearchParams(window.location.search).get("demo") === "1";
 const DEMO_GUESTS = [
   DEFAULT_ORGANIZER,
@@ -38,7 +41,7 @@ function demoCart() {
   }));
 }
 
-// Minimal hash routing: `#/pay/<orderNumber>/<guestId>` shows the guest view.
+// Routage minimal par hash : `#/pay/<orderNumber>/<guestId>` affiche la vue invité.
 function subscribeHash(cb) {
   window.addEventListener("hashchange", cb);
   return () => window.removeEventListener("hashchange", cb);
@@ -58,7 +61,7 @@ function AppHeader({ children }) {
         <span className="delivery-eta">
           <span className="eta-dot" />
           <span className="eta-icon">🛵</span>
-          Delivery in {deliveryInfo.etaMin}–{deliveryInfo.etaMax} min
+          Livraison en {deliveryInfo.etaMin}–{deliveryInfo.etaMax} min
         </span>
       </div>
       {children}
@@ -68,7 +71,7 @@ function AppHeader({ children }) {
 
 export default function App() {
   const [cart, setCart] = useState(() => (isDemo ? demoCart() : []));
-  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedCategory, setSelectedCategory] = useState("Tout");
   const [showPayment, setShowPayment] = useState(false);
   const [cartOpen, setCartOpen] = useState(isDemo);
 
@@ -94,7 +97,7 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [cartOpen, assigningLineId, removingGuestId]);
 
-  // CA14 — when the last share is paid (possibly in another tab), the cart is emptied.
+  // CA14 — quand la dernière part est payée (éventuellement dans un autre onglet), le panier est vidé.
   const previousStatus = useRef(currentOrder?.status);
   useEffect(() => {
     if (previousStatus.current === "awaiting_payments" && currentOrder?.status === "sent") setCart([]);
@@ -121,7 +124,7 @@ export default function App() {
   }
 
   function addGuest(raw) {
-    if (guests.length >= MAX_GUESTS) return `${MAX_GUESTS} people max per group order.`;
+    if (guests.length >= MAX_GUESTS) return `${MAX_GUESTS} personnes maximum par commande de groupe.`;
     const { name, error } = validateGuestName(raw, guests);
     if (error) return error;
     const id = guestIdFor(name, guests.map((g) => g.id).concat(ORGANIZER_ID));
@@ -137,7 +140,7 @@ export default function App() {
   }
 
   function requestRemoveGuest(id) {
-    if (linesWithGuest(cart, id) > 0) setRemovingGuestId(id); // E3 — confirm first
+    if (linesWithGuest(cart, id) > 0) setRemovingGuestId(id); // E3 — confirmation d'abord
     else confirmRemoveGuest(id);
   }
 
@@ -147,8 +150,8 @@ export default function App() {
     setRemovingGuestId(null);
   }
 
-  function assignLine(lineId, lineSplit) {
-    setCart((c) => c.map((l) => (l.lineId === lineId ? { ...l, split: lineSplit } : l)));
+  function assignLine(lineId, assignees) {
+    setCart((c) => setAssignees(c, lineId, assignees));
     setAssigningLineId(null);
   }
 
@@ -158,7 +161,7 @@ export default function App() {
     setCart([]);
   }
 
-  // ─── Guest link view ───
+  // ─── Vue du lien invité ───
   if (guestRoute) {
     return (
       <div className="app">
@@ -178,7 +181,7 @@ export default function App() {
         <button
           type="button"
           className="cart-badge-wrapper"
-          aria-label="Your order"
+          aria-label="Votre commande"
           aria-expanded={cartOpen}
           aria-controls="cart-panel"
           onClick={() => setCartOpen((open) => !open)}
@@ -192,11 +195,11 @@ export default function App() {
         <div className="group-banner">
           <button type="button" className="delivery-eta group-banner-btn" onClick={() => setShowPayment(true)}>
             {currentOrder.status === "sent" ? (
-              <>✓ Group order sent to the restaurant · View</>
+              <>✓ Commande de groupe envoyée au restaurant · Voir</>
             ) : (
               <>
                 <span className="eta-dot" />
-                Group order pending · {settledPeople(currentOrder).length}/{currentOrder.people.length} paid
+                Commande de groupe en attente · {settledPeople(currentOrder).length}/{currentOrder.people.length} paiements
               </>
             )}
           </button>
@@ -233,8 +236,10 @@ export default function App() {
         onAddGuest={addGuest}
         onRenameGuest={renameGuest}
         onRemoveGuest={requestRemoveGuest}
+        bulkActive={hasBulkLines(cart)}
         onAssign={setAssigningLineId}
-        onSplitRemaining={() => setCart((c) => splitRemainingEqually(c, guests))}
+        onRemoveAssignee={(lineId, guestId) => setCart((c) => removeAssignee(c, lineId, guestId))}
+        onToggleSplitRemaining={() => setCart((c) => toggleSplitRemaining(c, guests))}
       />
 
       {assigningLine && (
@@ -242,7 +247,7 @@ export default function App() {
           line={assigningLine}
           guests={guests}
           organizerId={ORGANIZER_ID}
-          onDone={(lineSplit) => assignLine(assigningLine.lineId, lineSplit)}
+          onDone={(assignees) => assignLine(assigningLine.lineId, assignees)}
           onCancel={() => setAssigningLineId(null)}
         />
       )}
@@ -251,13 +256,15 @@ export default function App() {
         <div className="modal-overlay" onClick={() => setRemovingGuestId(null)}>
           <div className="modal modal--small" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <div className="modal-step">
-              <h2 className="modal-title">Remove {removingGuest.name}?</h2>
+              <h2 className="modal-title">Retirer {removingGuest.name} ?</h2>
               <p className="modal-subtitle">
-                {linesWithGuest(cart, removingGuest.id)} item{linesWithGuest(cart, removingGuest.id) > 1 ? "s" : ""} will be re-split.
+                {linesWithGuest(cart, removingGuest.id) > 1
+                  ? `${plural(linesWithGuest(cart, removingGuest.id), "article", "articles")} seront répartis à nouveau.`
+                  : "1 article sera réparti à nouveau."}
               </p>
               <div className="modal-actions">
-                <button className="modal-btn-secondary" onClick={() => setRemovingGuestId(null)}>Cancel</button>
-                <button className="modal-btn-primary" onClick={() => confirmRemoveGuest(removingGuest.id)}>Remove</button>
+                <button className="modal-btn-secondary" onClick={() => setRemovingGuestId(null)}>Annuler</button>
+                <button className="modal-btn-primary" onClick={() => confirmRemoveGuest(removingGuest.id)}>Retirer</button>
               </div>
             </div>
           </div>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatEuro, fractionLabel, initialOf } from "../split";
+import { formatEuro, fractionLabel, initialOf, plural } from "../split";
 
 export function Avatar({ name, large = false }) {
   return (
@@ -10,9 +10,9 @@ export function Avatar({ name, large = false }) {
 }
 
 export function StatusPill({ status, organizerName }) {
-  if (status === "paid") return <span className="status-pill status-pill--paid">Paid ✓</span>;
-  if (status === "covered") return <span className="status-pill status-pill--covered">Covered by {organizerName}</span>;
-  return <span className="status-pill status-pill--pending">Pending</span>;
+  if (status === "paid") return <span className="status-pill status-pill--paid">Payé ✓</span>;
+  if (status === "covered") return <span className="status-pill status-pill--covered">Payé par {organizerName}</span>;
+  return <span className="status-pill status-pill--pending">En attente</span>;
 }
 
 export function ProgressBar({ value, max }) {
@@ -24,7 +24,7 @@ export function ProgressBar({ value, max }) {
   );
 }
 
-/** One line of a person's share: "⅓ Margherita Pizza   €4.33". */
+/** Une ligne de la part d'une personne : « ⅓ Pizza Margherita   4,33 € ». */
 export function ShareItemRow({ item }) {
   const fraction = fractionLabel(item.num, item.den);
   return (
@@ -42,14 +42,14 @@ export function ShareItemRow({ item }) {
 export function ShareTotals({ person, totalLabel = "Total" }) {
   return (
     <div className="modal-totals">
-      <div className="modal-totals-row"><span>Subtotal</span><span>{formatEuro(person.subtotal)}</span></div>
-      <div className="modal-totals-row"><span>Tax (20%)</span><span>{formatEuro(person.tax)}</span></div>
+      <div className="modal-totals-row"><span>Sous-total</span><span>{formatEuro(person.subtotal)}</span></div>
+      <div className="modal-totals-row"><span>TVA (20 %)</span><span>{formatEuro(person.tax)}</span></div>
       <div className="modal-totals-row modal-totals-total"><span>{totalLabel}</span><span>{formatEuro(person.total)}</span></div>
     </div>
   );
 }
 
-/** Collapsible per-person card (CA8). */
+/** Carte dépliable par personne (CA8). */
 export function PersonCard({ person, label }) {
   const [open, setOpen] = useState(false);
   return (
@@ -59,7 +59,7 @@ export function PersonCard({ person, label }) {
         <span className="person-card-name">
           {label}
           <span className="person-card-meta">
-            {person.items.length === 0 ? "No items" : `${person.items.length} item${person.items.length > 1 ? "s" : ""}`}
+            {person.items.length === 0 ? "Aucun article" : plural(person.items.length, "article", "articles")}
           </span>
         </span>
         <span className="person-card-total">{formatEuro(person.total)}</span>
@@ -79,12 +79,12 @@ export function PersonCard({ person, label }) {
   );
 }
 
-/** "Who owes Léa" (CA10, CA15). */
+/** « Ce que chacun doit à Léa » (CA10, CA15). */
 export function WhoOwes({ organizerName, people }) {
   if (people.length === 0) return null;
   return (
     <div className="owes-box">
-      <p className="modal-section-title">Who owes {organizerName}</p>
+      <p className="modal-section-title">Ce que chacun doit à {organizerName}</p>
       <ul className="owes-list">
         {people.map((p) => (
           <li key={p.guestId} className="person-row">

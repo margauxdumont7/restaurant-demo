@@ -17,7 +17,7 @@ function generateOrderNumber() {
 }
 
 function formatTime(date) {
-  return new Date(date).toLocaleString("en-GB", {
+  return new Date(date).toLocaleString("fr-FR", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -53,7 +53,7 @@ export default function PaymentModal({
   const myShare = organizer?.total ?? 0;
   const amountToPay = splitActive && payMode === "everyone_pays_share" ? myShare : split.total;
 
-  // Organizer's own payment.
+  // Paiement de l'organisatrice.
   useEffect(() => {
     if (step !== "processing") return;
     const timer = setTimeout(() => {
@@ -68,7 +68,7 @@ export default function PaymentModal({
     return () => clearTimeout(timer);
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // "Cover remaining": recomputed from storage at payment time (E5).
+  // « Payer le reste » : recalculé depuis le stockage au moment du paiement (E5).
   useEffect(() => {
     if (step !== "cover-processing") return;
     const timer = setTimeout(() => {
@@ -78,7 +78,7 @@ export default function PaymentModal({
     return () => clearTimeout(timer);
   }, [step, orderNumber]);
 
-  // Live: when the last guest pays in another tab, move on (CA14, E5).
+  // En direct : quand le dernier invité paie dans un autre onglet, on passe à la suite (CA14, E5).
   const view = (step === "waiting" || step === "cover-card") && order?.status === "sent" ? "sent" : step;
 
   function handleOverlayClick() {
@@ -89,7 +89,7 @@ export default function PaymentModal({
 
   function proceed() {
     if (splitActive && payMode === "everyone_pays_share" && myShare === 0) {
-      // Nothing to pay for the organizer: create the group order straight away.
+      // Rien à payer pour l'organisatrice : on crée directement la commande de groupe.
       setStep("processing");
       return;
     }
@@ -103,7 +103,7 @@ export default function PaymentModal({
       setCopiedId(guestId);
       setTimeout(() => setCopiedId((id) => (id === guestId ? null : id)), 1800);
     } catch {
-      window.prompt("Copy this payment link:", link);
+      window.prompt("Copiez ce lien de paiement :", link);
     }
   }
 
@@ -115,7 +115,7 @@ export default function PaymentModal({
 
         {view === "summary" && (
           <div className="modal-step">
-            <h2 className="modal-title">Order Summary</h2>
+            <h2 className="modal-title">Récapitulatif de la commande</h2>
             <ul className="modal-item-list">
               {cart.map((item) => (
                 <li key={item.lineId} className="modal-item-row">
@@ -128,10 +128,10 @@ export default function PaymentModal({
             </ul>
             <div className="modal-totals">
               <div className="modal-totals-row">
-                <span>Subtotal</span><span>{formatEuro(split.subtotal)}</span>
+                <span>Sous-total</span><span>{formatEuro(split.subtotal)}</span>
               </div>
               <div className="modal-totals-row">
-                <span>Tax (20%)</span><span>{formatEuro(split.tax)}</span>
+                <span>TVA (20 %)</span><span>{formatEuro(split.tax)}</span>
               </div>
               <div className="modal-totals-row modal-totals-total">
                 <span>Total</span><span>{formatEuro(split.total)}</span>
@@ -140,15 +140,15 @@ export default function PaymentModal({
 
             {splitActive && (
               <>
-                <p className="modal-section-title">Split by person</p>
+                <p className="modal-section-title">Répartition par personne</p>
                 <div className="person-cards">
                   {split.people.map((p) => (
                     <PersonCard key={p.guestId} person={p} label={displayName(p, organizerId)} />
                   ))}
                 </div>
 
-                <p className="modal-section-title">How do you want to pay?</p>
-                <div className="pay-options" role="radiogroup" aria-label="Payment mode">
+                <p className="modal-section-title">Qui paie ?</p>
+                <div className="pay-options" role="radiogroup" aria-label="Mode de paiement">
                   <button
                     type="button"
                     role="radio"
@@ -156,7 +156,7 @@ export default function PaymentModal({
                     className={`filter-btn pay-option ${payMode === "organizer_pays_all" ? "active" : ""}`}
                     onClick={() => setPayMode("organizer_pays_all")}
                   >
-                    <span className="pay-option-title">I pay for everyone</span>
+                    <span className="pay-option-title">Je paie pour tout le monde</span>
                     <span className="pay-option-amount">{formatEuro(split.total)}</span>
                   </button>
                   <button
@@ -167,19 +167,19 @@ export default function PaymentModal({
                     onClick={() => setPayMode("everyone_pays_share")}
                   >
                     <span className="pay-option-title">
-                      Everyone pays their share
-                      <span className="pay-option-sub">Your friends get a payment link</span>
+                      Chacun paie sa part
+                      <span className="pay-option-sub">Chaque personne reçoit un lien de paiement</span>
                     </span>
-                    <span className="pay-option-amount">your share {formatEuro(myShare)}</span>
+                    <span className="pay-option-amount">votre part {formatEuro(myShare)}</span>
                   </button>
                 </div>
               </>
             )}
 
             <div className="modal-actions">
-              <button className="modal-btn-secondary" onClick={onClose}>Cancel</button>
+              <button className="modal-btn-secondary" onClick={onClose}>Annuler</button>
               <button className="modal-btn-primary" disabled={splitActive && !payMode} onClick={proceed}>
-                Proceed to Payment
+                Passer au paiement
               </button>
             </div>
           </div>
@@ -190,14 +190,14 @@ export default function PaymentModal({
             intro={
               splitActive && payMode === "everyone_pays_share" ? (
                 <p className="modal-subtitle">
-                  You pay your share first. Then each guest gets a link to pay theirs. The order is sent to the restaurant once everyone has paid.
+                  Vous payez d'abord votre part. Chaque personne reçoit ensuite un lien pour payer la sienne. La commande part au restaurant dès que tout le monde a payé.
                 </p>
               ) : null
             }
             payLabel={
               splitActive && payMode === "everyone_pays_share"
-                ? `Pay my share ${formatEuro(amountToPay)}`
-                : `Pay ${formatEuro(amountToPay)}`
+                ? `Payer ma part ${formatEuro(amountToPay)}`
+                : `Payer ${formatEuro(amountToPay)}`
             }
             onBack={() => setStep("summary")}
             onPay={() => setStep("processing")}
@@ -207,16 +207,16 @@ export default function PaymentModal({
         {(view === "processing" || view === "cover-processing") && (
           <div className="modal-step modal-step-centered">
             <div className="spinner" />
-            <p className="processing-title">Processing your payment…</p>
-            <p className="processing-subtitle">Please do not close this window.</p>
+            <p className="processing-title">Paiement en cours…</p>
+            <p className="processing-subtitle">Merci de ne pas fermer cette fenêtre.</p>
           </div>
         )}
 
         {view === "success" && (
           <div className="modal-step modal-step-centered">
             <div className="success-icon">✓</div>
-            <h2 className="success-title">Payment Successful!</h2>
-            <p className="success-meta">Order {orderNumber} · {formatTime(orderTime)}</p>
+            <h2 className="success-title">Paiement réussi !</h2>
+            <p className="success-meta">Commande {orderNumber} · {formatTime(orderTime)}</p>
             <ul className="modal-item-list modal-item-list--receipt">
               {cart.map((item) => (
                 <li key={item.lineId} className="modal-item-row">
@@ -229,25 +229,25 @@ export default function PaymentModal({
             </ul>
             <div className="modal-totals">
               <div className="modal-totals-row modal-totals-total">
-                <span>Total paid</span><span>{formatEuro(split.total)}</span>
+                <span>Total payé</span><span>{formatEuro(split.total)}</span>
               </div>
             </div>
             {splitActive && <WhoOwes organizerName={organizerName} people={owesOrganizer} />}
             <button className="modal-btn-primary modal-btn-full" onClick={onSuccess}>
-              Start New Order
+              Nouvelle commande
             </button>
           </div>
         )}
 
         {view === "waiting" && order && (
           <div className="modal-step">
-            <h2 className="modal-title">Waiting for your group</h2>
+            <h2 className="modal-title">En attente du groupe</h2>
             <p className="modal-subtitle">
-              Order {order.orderNumber} · sent to the restaurant once everyone has paid
+              Commande {order.orderNumber} · envoyée au restaurant dès que tout le monde a payé
             </p>
 
             <div className="progress-label">
-              <span>{formatEuro(paidAmount(order))} of {formatEuro(order.total)} paid</span>
+              <span>{formatEuro(paidAmount(order))} payés sur {formatEuro(order.total)}</span>
               <span>{settledPeople(order).length}/{order.people.length}</span>
             </div>
             <ProgressBar value={paidAmount(order)} max={order.total} />
@@ -259,7 +259,7 @@ export default function PaymentModal({
                     <Avatar name={p.name} large />
                     <span className="person-row-name">
                       {displayName(p)}
-                      {p.items.length === 0 && <span className="person-row-note"> · No items</span>}
+                      {p.items.length === 0 && <span className="person-row-note"> · Aucun article</span>}
                     </span>
                     <span className="waiting-amount">{formatEuro(p.total)}</span>
                     <StatusPill status={p.status} organizerName={order.organizerName} />
@@ -267,7 +267,7 @@ export default function PaymentModal({
                   {p.status === "pending" && (
                     <div className="waiting-row-actions">
                       <button type="button" className="add-btn add-btn--sm" onClick={() => copyLink(p.guestId)}>
-                        {copiedId === p.guestId ? "Copied ✓" : "Copy link"}
+                        {copiedId === p.guestId ? "Copié ✓" : "Copier le lien"}
                       </button>
                       <a
                         className="text-btn"
@@ -275,7 +275,7 @@ export default function PaymentModal({
                         target="_blank"
                         rel="noopener"
                       >
-                        Open ↗
+                        Ouvrir ↗
                       </a>
                     </div>
                   )}
@@ -284,9 +284,9 @@ export default function PaymentModal({
             </ul>
 
             <div className="modal-actions">
-              <button className="modal-btn-secondary" onClick={onClose}>Close</button>
+              <button className="modal-btn-secondary" onClick={onClose}>Fermer</button>
               <button className="modal-btn-primary" onClick={() => setStep("cover-card")}>
-                Cover remaining {formatEuro(pendingAmount(order))}
+                Payer le reste ({formatEuro(pendingAmount(order))})
               </button>
             </div>
           </div>
@@ -294,15 +294,15 @@ export default function PaymentModal({
 
         {view === "cover-card" && order && (
           <CardForm
-            title="Cover remaining shares"
+            title="Payer les parts restantes"
             intro={
               <p className="modal-subtitle">
-                You're paying for{" "}
-                {order.people.filter((p) => p.status === "pending").map((p) => p.name).join(" and ")}.
-                {" "}They can settle up with you later.
+                Vous payez pour{" "}
+                {order.people.filter((p) => p.status === "pending").map((p) => p.name).join(" et ")}.
+                {" "}Vous réglerez vos comptes plus tard.
               </p>
             }
-            payLabel={`Pay ${formatEuro(pendingAmount(order))}`}
+            payLabel={`Payer ${formatEuro(pendingAmount(order))}`}
             onBack={() => setStep("waiting")}
             onPay={() => setStep("cover-processing")}
           />
@@ -310,18 +310,18 @@ export default function PaymentModal({
 
         {inGroupFlow && !order && (
           <div className="modal-step modal-step-centered">
-            <h2 className="success-title">This group order can't be found</h2>
-            <p className="processing-subtitle">It may have been cleared from this browser.</p>
-            <button className="modal-btn-primary modal-btn-full" onClick={onGroupDone}>Back to menu</button>
+            <h2 className="success-title">Commande de groupe introuvable</h2>
+            <p className="processing-subtitle">Elle a peut-être été effacée de ce navigateur.</p>
+            <button className="modal-btn-primary modal-btn-full" onClick={onGroupDone}>Retour au menu</button>
           </div>
         )}
 
         {view === "sent" && order && (
           <div className="modal-step modal-step-centered">
             <div className="success-icon">✓</div>
-            <h2 className="success-title">Order sent to the restaurant!</h2>
+            <h2 className="success-title">Commande envoyée au restaurant !</h2>
             <p className="success-meta">
-              Order {order.orderNumber} · {formatTime(order.sentAt ?? order.createdAt)}
+              Commande {order.orderNumber} · {formatTime(order.sentAt ?? order.createdAt)}
             </p>
             <ul className="modal-item-list modal-item-list--receipt">
               {order.people.map((p) => (
@@ -335,7 +335,7 @@ export default function PaymentModal({
             </ul>
             <div className="modal-totals">
               <div className="modal-totals-row modal-totals-total">
-                <span>Order total</span><span>{formatEuro(order.total)}</span>
+                <span>Total de la commande</span><span>{formatEuro(order.total)}</span>
               </div>
             </div>
             <WhoOwes
@@ -343,7 +343,7 @@ export default function PaymentModal({
               people={order.people.filter((p) => p.status === "covered")}
             />
             <button className="modal-btn-primary modal-btn-full" onClick={onGroupDone}>
-              Start New Order
+              Nouvelle commande
             </button>
           </div>
         )}
